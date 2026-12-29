@@ -102,6 +102,23 @@ export type ProductListItem = z.infer<typeof productListItemSchema>;
  * guide, variant images, ...) may be present. Everything beyond the documented core
  * is modelled as optional and treated as "unconfirmed" in the documentation.
  */
+export const sizeGuideSchema = z
+  .object({
+    title: z.string().nullable().optional(),
+    notes: z.string().nullable().optional(),
+    categoryName: z.string().nullable().optional(),
+    chart: z
+      .object({
+        columns: z.array(z.string()).min(1),
+        rows: z.array(z.array(z.string())),
+      })
+      .nullable()
+      .optional(),
+  })
+  .loose();
+
+export type SizeGuide = z.infer<typeof sizeGuideSchema>;
+
 export const productDetailSchema = z
   .object({
     id: idSchema,
@@ -140,8 +157,12 @@ export const productDetailSchema = z
       .loose()
       .nullable()
       .optional(),
-    /** Structure not confirmed by the contract — parsed defensively as loose JSON. */
-    sizeGuide: z.unknown().nullable().optional(),
+    /**
+     * Informational size chart from BMS (`resolveEffectiveSizeGuide`): the product
+     * override when set, otherwise the category guide. Purely a reference table —
+     * purchasable sizes remain variant attributes.
+     */
+    sizeGuide: sizeGuideSchema.nullable().optional(),
   })
   .loose();
 

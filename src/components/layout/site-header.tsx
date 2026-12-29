@@ -1,41 +1,41 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Heart, Menu, ShoppingBag, User } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { ShoppingBag, User } from 'lucide-react';
+import type { BannerView } from '@/features/content/types';
 import { SearchTrigger } from '@/components/search/search-dialog';
 import { Wordmark } from './wordmark';
 import { useCartUi } from '@/lib/ui/cart-store';
 import { cn } from '@/lib/utils/cn';
 import { PRIMARY_NAV } from '@/config/brand';
 
-export interface HeaderCategory {
-  name: string;
-  slug: string;
-}
-
 interface SiteHeaderProps {
   siteName: string;
   logoUrl?: string;
-  codEnabled: boolean;
-  categories: HeaderCategory[];
   cartCount: number;
   customerName?: string;
-  contactPhone?: string;
+  /** Only rendered when the store published an `ANNOUNCEMENT` banner in the CMS. */
+  announcement?: BannerView | null;
 }
 
+const DESKTOP_NAV = PRIMARY_NAV;
+
+/**
+ * Header.
+ *
+ * Mobile is the primary target: the bar holds the wordmark, search and the bag, and
+ * navigation lives in the fixed bottom tab bar. Nothing is duplicated there, and the
+ * wishlist deliberately has no header slot — it lives on account and product cards.
+ */
 export function SiteHeader({
   siteName,
   logoUrl,
-  codEnabled,
-  categories,
   cartCount,
   customerName,
-  contactPhone,
+  announcement,
 }: SiteHeaderProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const count = useCartUi((state) => state.count);
   const setCount = useCartUi((state) => state.setCount);
@@ -44,49 +44,43 @@ export function SiteHeader({
     setCount(cartCount);
   }, [cartCount, setCount]);
 
-  const navItems = PRIMARY_NAV;
+  const announcementText = announcement?.title?.trim()
+    ? announcement.description?.trim()
+      ? `${announcement.title} — ${announcement.description}`
+      : announcement.title
+    : announcement?.description?.trim() || null;
 
   return (
     <>
-      {codEnabled ? (
+      {announcementText ? (
         <div className="bg-primary text-white">
-          <p className="container-page flex items-center justify-center gap-2 py-1.5 text-center text-[0.6875rem] font-medium uppercase tracking-[0.16em]">
-            Cash on delivery across Bangladesh
-            <span aria-hidden="true" className="hidden h-1 w-1 rounded-full bg-white/40 sm:inline-block" />
-            <span className="hidden sm:inline">Easy exchange within 7 days</span>
+          <p className="container-page py-1.5 text-center text-[0.6875rem] font-medium uppercase tracking-[0.16em]">
+            {announcement?.ctaUrl ? (
+              <Link href={announcement.ctaUrl} className="transition-opacity hover:opacity-80">
+                {announcementText}
+              </Link>
+            ) : (
+              announcementText
+            )}
           </p>
         </div>
       ) : null}
 
-      <header className="sticky top-0 z-40 border-b border-line bg-cream/92 backdrop-blur-md supports-[backdrop-filter]:bg-cream/80">
-        <div className="container-page flex h-14 items-center justify-between gap-2 md:h-[4.5rem]">
-          <div className="flex items-center gap-2 md:gap-7">
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-muted md:hidden"
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-            >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </button>
-
-            <div className="md:hidden">
-              <Wordmark name={siteName} logoUrl={logoUrl} size="sm" />
-            </div>
-
-            <div className="hidden md:block">
-              <Wordmark name={siteName} logoUrl={logoUrl} />
-            </div>
+      <header className="sticky top-0 z-40 border-b border-line/80 bg-cream/95 backdrop-blur-md supports-[backdrop-filter]:bg-cream/80">
+        <div className="container-page grid h-[3.25rem] grid-cols-[1fr_auto_1fr] items-center md:h-[4.25rem]">
+          {/* Mobile: wordmark left, actions right. Desktop: wordmark + nav left. */}
+          <div className="flex items-center gap-8">
+            <Wordmark name={siteName} logoUrl={logoUrl} size="sm" className="md:hidden" />
+            <Wordmark name={siteName} logoUrl={logoUrl} className="hidden md:block" />
 
             <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
-              {navItems.map((item) => (
+              {DESKTOP_NAV.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'link-underline text-[0.8125rem] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:text-primary',
-                    pathname === item.href && 'text-primary',
+                    'link-underline text-[0.75rem] font-medium uppercase tracking-[0.16em] transition-colors hover:text-primary',
+                    pathname === item.href ? 'text-primary' : 'text-ink',
                   )}
                 >
                   {item.label}
@@ -95,35 +89,34 @@ export function SiteHeader({
             </nav>
           </div>
 
-          <div className="flex items-center gap-1 md:gap-4">
-            <SearchTrigger className="h-10 w-10 justify-center rounded-full hover:bg-muted md:h-auto md:w-auto md:rounded-none" />
+          {/* Centre column keeps the wordmark optically centred on mobile. */}
+          <span aria-hidden="true" className="md:hidden" />
 
-            <Link
-              href="/wishlist"
-              className="hidden h-10 w-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-muted hover:text-primary md:inline-flex"
-              aria-label="Wishlist"
-            >
-              <Heart className="h-[1.15rem] w-[1.15rem]" aria-hidden="true" />
-            </Link>
+          <div className="flex items-center justify-end gap-0.5 md:gap-2">
+            <SearchTrigger
+              className={cn(
+                'inline-flex h-11 w-11 items-center justify-center text-ink transition-colors hover:text-primary md:h-10 md:w-auto md:gap-2 md:px-0',
+              )}
+            />
 
             <Link
               href="/account"
-              className="hidden items-center gap-2 text-ink transition-colors hover:text-primary md:inline-flex"
+              className="hidden items-center gap-2 px-2 text-ink transition-colors hover:text-primary md:inline-flex"
             >
-              <User className="h-[1.15rem] w-[1.15rem]" aria-hidden="true" />
-              <span className="max-w-[7rem] truncate text-sm">
+              <User className="h-[1.1rem] w-[1.1rem]" aria-hidden="true" />
+              <span className="max-w-[7rem] truncate text-[0.8125rem]">
                 {customerName ? customerName.split(' ')[0] : 'Account'}
               </span>
             </Link>
 
             <Link
               href="/cart"
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-muted hover:text-primary"
-              aria-label={count > 0 ? `Cart, ${count} items` : 'Cart'}
+              className="relative inline-flex h-11 w-11 items-center justify-center text-ink transition-colors hover:text-primary md:h-10 md:w-10"
+              aria-label={count > 0 ? `Bag, ${count} items` : 'Bag'}
             >
               <ShoppingBag className="h-[1.2rem] w-[1.2rem]" aria-hidden="true" />
               {count > 0 ? (
-                <span className="absolute -right-0.5 top-1 inline-flex min-w-[1.125rem] items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
+                <span className="absolute right-1.5 top-1.5 inline-flex min-w-[1.05rem] items-center justify-center rounded-full bg-primary px-1 text-[0.5938rem] font-semibold leading-[1.05rem] text-white">
                   {count > 99 ? '99+' : count}
                 </span>
               ) : null}
@@ -131,78 +124,6 @@ export function SiteHeader({
           </div>
         </div>
       </header>
-
-      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent
-          variant="sheet"
-          className="h-[100dvh] max-h-[100dvh] rounded-none border-0 p-0 md:hidden"
-          aria-describedby={undefined}
-        >
-          <DialogTitle className="sr-only">Menu</DialogTitle>
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <Wordmark name={siteName} logoUrl={logoUrl} size="sm" />
-            <span className="text-[0.6875rem] uppercase tracking-[0.2em] text-ink-soft">Menu</span>
-          </div>
-
-          <nav aria-label="Mobile" className="px-2 py-3">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                className="block rounded-[4px] px-3 py-3 text-[1.0625rem] text-ink transition-colors hover:bg-muted"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          {categories.length > 0 ? (
-            <div className="border-t border-line px-2 py-3">
-              <p className="px-3 pb-1 text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-ink-soft">
-                Shop by category
-              </p>
-              {categories.map((category) => (
-                <Link
-                  key={category.slug}
-                  href={`/categories/${category.slug}`}
-                  onClick={() => setMenuOpen(false)}
-                  className="block rounded-[4px] px-3 py-2.5 text-[0.9375rem] text-ink transition-colors hover:bg-muted"
-                >
-                  {category.name}
-                </Link>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="mt-2 border-t border-line px-2 py-3">
-            {[
-              { href: '/track-order', label: 'Track your order' },
-              { href: '/account', label: customerName ? 'My account' : 'Sign in / Register' },
-              { href: '/wishlist', label: 'Wishlist' },
-              { href: '/contact', label: 'Contact us' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                className="block rounded-[4px] px-3 py-2.5 text-[0.9375rem] text-ink transition-colors hover:bg-muted"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-
-          {contactPhone ? (
-            <div className="mt-auto px-4 py-5 text-[0.8125rem] text-ink-soft">
-              Need help?{' '}
-              <a href={`tel:${contactPhone}`} className="font-medium text-primary">
-                {contactPhone}
-              </a>
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

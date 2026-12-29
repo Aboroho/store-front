@@ -1,17 +1,25 @@
 import type { MetadataRoute } from 'next';
 import { listCategories } from '@/lib/bms/endpoints';
-import { getCatalogue } from '@/features/catalog/service';
 import { getPublishedPages } from '@/features/content/service';
 import { canonicalPathForSlug, CONTENT_ROUTE_KEYS, CONTENT_ROUTES } from '@/config/content-routes';
-import { absoluteUrl } from '@/lib/seo/metadata';
+import { absoluteUrl } from '@/lib/site-url';
+import { collectProductSitemapEntries, MAX_PRODUCT_URLS } from '@/lib/seo/catalogue-sitemap';
 
-export const revalidate = 3600;
-
-const MAX_PRODUCTS = 2000;
+/**
+ * Runtime-generated: every `<loc>` is built from the runtime `SITE_URL`, so the sitemap
+ * cannot be frozen with a build-time origin. Product/category reads are cached by the
+ * BMS cache policies, and product URLs are collected in pages of 100 with bounded
+ * concurrency (see `collectProductSitemapEntries`).
+ */
+export const dynamic = 'force-dynamic';
 
 /**
  * Sitemap. Only public, indexable pages are listed: no cart, checkout, account,
- * wishlist, tracking or search URLs. Product and category slugs come from BMS.
+ * wishlist, tracking or search URLs (those are `noindex` and disallowed in robots.txt,
+ * so listing them here would contradict the crawl policy).
+ *
+ * Product coverage comes from `collectProductSitemapEntries`, which pages the BMS
+ * catalogue at `pageSize=100` with bounded concurrency and a hard URL cap.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
@@ -20,7 +28,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/'), lastModified: now, changeFrequency: 'daily', priority: 1 },
     { url: absoluteUrl('/products'), lastModified: now, changeFrequency: 'daily', priority: 0.9 },
     { url: absoluteUrl('/categories'), lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: absoluteUrl('/track-order'), lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
     ...CONTENT_ROUTE_KEYS.map((key) => ({
       url: absoluteUrl(CONTENT_ROUTES[key].path),
       lastModified: now,
@@ -31,18 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [categories, products, pages] = await Promise.all([
     listCategories().catch(() => ({ categories: [] })),
-    (async () => {
-      const collected: string[] = [];
-      let page = 1;
-      while (collected.length < MAX_PRODUCTS) {
-        const data = await getCatalogue({ page, sort: 'newest' }).catch(() => null);
-        if (!data || data.products.length === 0) break;
-        collected.push(...data.products.map((product) => product.slug));
-        if (page >= data.pagination.totalPages) break;
-        page += 1;
-      }
-      return collected;
-    })(),
+    collectProductSitemapEntries(MAX_PRODUCT_URLS),
     getPublishedPages().catch(() => []),
   ]);
 
@@ -54,8 +50,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.7,
     })),
-    ...products.map((slug) => ({
-      url: absoluteUrl(`/products/${slug}`),
+    ...products.entries.map((entry) => ({
+      url: absoluteUrl(`/products/${entry.slug}`),
       changeFrequency: 'weekly' as const,
       priority: 0.8,
     })),

@@ -59,7 +59,7 @@ BMS_API_BASE_URL=http://localhost:4000/api/ecommerce/v1
 BMS_API_KEY=ec_test_mock_key_1234
 BMS_TRACKING_PUBLIC_KEY=ec_track_mock_key_5678
 SESSION_SECRET=dev-only-secret-at-least-32-characters-long
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+SITE_URL=http://localhost:3000
 ```
 
 Try it: `/` → `/products` → a product → pick a size → **Add to bag** → `/cart` →

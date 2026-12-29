@@ -13,9 +13,11 @@ import type { ProductDetailView } from '@/features/catalog/types';
 export function ProductView({
   product,
   initialSaved,
+  codEnabled,
 }: {
   product: ProductDetailView;
   initialSaved: boolean;
+  codEnabled: boolean;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -29,8 +31,8 @@ export function ProductView({
   );
 
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 lg:gap-14">
-      <div className="md:sticky md:top-24 md:self-start">
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 lg:gap-14">
+      <div id="pdp-gallery" className="scroll-mt-24 md:sticky md:top-24 md:self-start">
         <ProductGallery
           images={product.images}
           title={product.title}
@@ -38,10 +40,11 @@ export function ProductView({
           onSelect={setActiveIndex}
         />
       </div>
-      <div className="pb-24 md:pb-0">
+      <div className="pb-[calc(var(--bottom-nav-height)+5rem)] md:pb-0">
         <PurchasePanel
           product={product}
           initialSaved={initialSaved}
+          codEnabled={codEnabled}
           onVariantImageChange={handleVariantImageChange}
         />
       </div>

@@ -74,8 +74,8 @@ POST /api/cart/items  { stockItemId, quantity, meta }
   ├─ guardMutation: same-origin check → CSRF double-submit → rate limit
   ├─ readJson: strict Zod body, 64 KB cap
   ├─ features/cart/service.addItem()
-  │    ├─ no cart cookie yet → POST /carts (BMS issues cartId + cartToken)
-  │    ├─ POST /carts/:id/items  with X-Cart-Token
+  │    ├─ no cart cookie yet → POST /carts (BMS returns { id, cartToken })
+  │    ├─ PATCH /carts/:id { items: [complete list] } with X-Ecommerce-Cart-Token
   │    └─ seal { cartId, cartToken } into tasnim_cart (HttpOnly, 30 days)
   └─ apiOk({ cart })        + Set-Cookie: tasnim_cart, tasnim_cart_count
 ```
@@ -87,7 +87,7 @@ sanitised (only http/https, no private hosts). It is never used for price or sto
 
 ```
 POST /api/checkout/quote { district }
-  └─ BMS POST /checkout/quote            → subtotal, discount, deliveryCharge, total
+  └─ BMS POST /cart/quote                → subtotal, discount, deliveryCharge, total
 
 POST /api/checkout/order { customerName, customerPhone, … , district }
   ├─ guardMutation (origin, CSRF, 8/min/IP)
@@ -240,3 +240,17 @@ These are deliberate, documented degradations — not silent guesses:
    not in the sitemap.
 5. **Purchase analytics** are forwarded from the server only when BMS returns a
    `purchaseEventId` for the order; no client-side purchase event exists by design.
+
+
+## 9. Runtime origin and rendering
+
+The canonical origin is runtime configuration (`SITE_URL`, see `src/lib/site-url.ts`); nothing
+is baked in at build time. Any page whose HTML embeds an absolute URL (home, catalogue, CMS
+pages, `robots.txt`, `sitemap.xml`) is therefore rendered per request (`dynamic =
+'force-dynamic'`), while the BMS reads behind it stay cached through the cache policy registry.
+`src/instrumentation.ts` validates the origin once per process and logs the resolved value.
+
+Same-origin checks derive the browser's origin from the proxy headers (`X-Forwarded-Host` /
+`X-Forwarded-Proto`) and fall back to `Host`, because the standalone server builds `request.url`
+from its bind address. The configured canonical origin is always accepted as well, so a
+www/non-www alias configured in `SITE_URL` keeps working.

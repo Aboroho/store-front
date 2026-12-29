@@ -162,7 +162,7 @@ export function mapProductDetail(product: ProductDetail): ProductDetailView {
     })),
     variants,
     attributeGroups: groups,
-    sizeGuide: product.sizeGuide ?? undefined,
+    sizeGuide: mapSizeGuide(product.sizeGuide),
     seo: {
       title: product.seo?.title ?? undefined,
       description: product.seo?.description ?? undefined,
@@ -174,6 +174,26 @@ export function mapProductDetail(product: ProductDetail): ProductDetailView {
       imageUrl: product.social?.imageUrl ?? undefined,
     },
     tags: (product.tags ?? []).filter((tag): tag is string => typeof tag === 'string'),
+  };
+}
+
+/**
+ * Size chart view. Returns `undefined` unless BMS published a usable table, so the
+ * product page never shows an empty "size guide" affordance.
+ */
+export function mapSizeGuide(
+  guide: ProductDetail['sizeGuide'],
+): ProductDetailView['sizeGuide'] {
+  if (!guide?.chart) return undefined;
+  const columns = guide.chart.columns.filter((column) => column.trim().length > 0);
+  const rows = guide.chart.rows.filter((row) => row.length === columns.length && row.length > 0);
+  if (columns.length === 0 || rows.length === 0) return undefined;
+  return {
+    title: guide.title?.trim() || undefined,
+    notes: guide.notes?.trim() || undefined,
+    categoryName: guide.categoryName?.trim() || undefined,
+    columns,
+    rows,
   };
 }
 

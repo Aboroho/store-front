@@ -162,7 +162,7 @@ test.describe('cart and checkout (COD)', () => {
       data: { stockItemId: HEELS_STOCK_ITEM, quantity: 1 },
       headers: {
         'content-type': 'application/json',
-        origin: 'http://localhost:3000',
+        origin: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
         'x-forwarded-for': nextIp(),
       },
     });
@@ -217,6 +217,32 @@ test.describe('public pages and crawler policy', () => {
     expect(sitemapBody).toContain('/products/aria-pointed-heel');
     expect(sitemapBody).not.toContain('/checkout');
     expect(sitemapBody).not.toContain('/account');
+  });
+
+  test('keeps robots.txt and sitemap.xml consistent and on the runtime origin', async ({
+    request,
+  }) => {
+    const robots = await (await request.get('/robots.txt')).text();
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+
+    // Every path robots.txt disallows must also stay out of the sitemap, otherwise
+    // Search Console reports "Submitted URL blocked by robots.txt".
+    const disallowed = Array.from(robots.matchAll(/^Disallow:\s*(\S+)$/gim)).map((match) =>
+      match[1]?.trim().replace(/\*$/, ''),
+    );
+    for (const path of disallowed) {
+      if (!path || path === '/') continue;
+      expect(sitemap, `${path} is disallowed but listed in the sitemap`).not.toContain(
+        `<loc>${path}`,
+      );
+    }
+
+    // Canonical URLs come from the runtime SITE_URL, not from a build-time constant.
+    const siteUrl = process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL;
+    if (siteUrl) {
+      expect(sitemap).toContain(`<loc>${siteUrl.replace(/\/$/, '')}`);
+      expect(robots).toContain(`${siteUrl.replace(/\/$/, '')}/sitemap.xml`);
+    }
   });
 
   test('marks private pages noindex', async ({ request }) => {

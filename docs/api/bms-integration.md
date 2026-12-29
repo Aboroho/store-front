@@ -77,9 +77,9 @@ Principles:
 
 | Cookie | Contents | Lifetime | Flags |
 | --- | --- | --- | --- |
-| `tasnim_cart` | `{ cartId, cartToken, expiresAt, itemCount }` sealed | 30 days | HttpOnly, SameSite=Lax, Secure in production |
+| `tasnim_cart` | `{ cartId, cartToken, expiresAt, itemCount }` sealed (`cartId` is BMS's `id` from `POST /carts`) | 30 days | HttpOnly, SameSite=Lax, Secure in production |
 | `tasnim_customer` | `{ customerId, customerToken }` sealed | 30 days | HttpOnly |
-| `tasnim_wishlist` | `{ wishlistToken }` sealed | 30 days | HttpOnly |
+| `tasnim_wishlist` | BMS `guestToken` sealed as `{ wishlistToken }` | 30 days | HttpOnly |
 | `tasnim_checkout` | completed-attempt memo `{ key, bodyHash, detailsHash, orderCode }` sealed | 6 hours | HttpOnly |
 | `tasnim_last_order` | the confirmed order (for the confirmation page) sealed | 30 minutes | HttpOnly |
 | `tasnim_cart_count` | badge number only | 30 days | readable by JS (non-sensitive) |

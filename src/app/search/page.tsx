@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CatalogueSection } from '@/components/catalog/catalogue-section';
-import { parseFilters } from '@/features/catalog/service';
+import { getBrands, getCatalogue, getCategories, parseFilters } from '@/features/catalog/service';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { getSite } from '@/lib/site';
 
@@ -56,9 +56,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     );
   }
 
+  const [catalogue, categories, brands] = await Promise.all([
+    getCatalogue(filters),
+    getCategories(),
+    getBrands(),
+  ]);
+
   return (
     <CatalogueSection
       filters={filters}
+      catalogue={catalogue}
+      categories={categories}
+      brands={brands}
       basePath="/search"
       eyebrow="Search"
       title={`Results for “${filters.q}”`}

@@ -14,8 +14,7 @@ import { Providers } from '@/components/layout/providers';
 import { ConsentBanner } from '@/components/analytics/consent-banner';
 import { JsonLdScript } from '@/components/seo/json-ld';
 import { getSite } from '@/lib/site';
-import { getCategories } from '@/features/catalog/service';
-import { getPublishedPages } from '@/features/content/service';
+import { getAnnouncementBanner, getPublishedPages } from '@/features/content/service';
 import { getAnalyticsConfig } from '@/lib/analytics/server';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/seo/jsonld';
 import { siteUrl } from '@/lib/seo/metadata';
@@ -58,17 +57,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [site, categories, pages, analyticsConfig] = await Promise.all([
+  const [site, announcement, pages, analyticsConfig] = await Promise.all([
     getSite(),
-    getCategories(),
+    getAnnouncementBanner(),
     getPublishedPages(),
     getAnalyticsConfig(),
   ]);
-
-  const headerCategories = categories.slice(0, 8).map((category) => ({
-    name: category.name,
-    slug: category.slug,
-  }));
 
   return (
     <html lang="en">
@@ -81,15 +75,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Skip to content
           </a>
 
-          <SiteHeader
-            siteName={site.name}
-            logoUrl={site.logoUrl}
-            codEnabled={site.codEnabled}
-            categories={headerCategories}
-            cartCount={0}
-          />
+          <SiteHeader siteName={site.name} logoUrl={site.logoUrl} cartCount={0} announcement={announcement} />
 
-          <main id="main" className="min-h-[60vh] pb-4">
+          {/* Bottom spacing clears the fixed mobile tab bar and the home indicator. */}
+          <main
+            id="main"
+            className="min-h-[60vh] pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] md:pb-0"
+          >
             {children}
           </main>
 
@@ -112,7 +104,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               logoUrl: site.logoUrl,
               email: site.contactEmail,
               phone: site.contactPhone,
-              url: site.publicBaseUrl ?? siteUrl(),
+              // Canonical runtime origin, never a BMS-configured or build-time value.
+              url: siteUrl(),
             }),
             websiteJsonLd(site.name),
           ]}

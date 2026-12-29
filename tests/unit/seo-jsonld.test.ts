@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { breadcrumbJsonLd, productJsonLd, websiteJsonLd } from '@/lib/seo/jsonld';
+import {
+  breadcrumbJsonLd,
+  collectionPageJsonLd,
+  productJsonLd,
+  websiteJsonLd,
+} from '@/lib/seo/jsonld';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import type { ProductDetailView } from '@/features/catalog/types';
 
@@ -120,6 +125,33 @@ describe('breadcrumbJsonLd', () => {
     expect(items[0]?.position).toBe(1);
     expect(items[1]?.position).toBe(2);
     expect(String(items[1]?.item)).toContain('/products?category=heels');
+  });
+});
+
+describe('collectionPageJsonLd', () => {
+  it('lists the rendered products with positions', () => {
+    const data = collectionPageJsonLd({
+      name: 'Bags',
+      path: '/categories/bags',
+      items: [
+        { name: 'Noor structured tote', path: '/products/noor-structured-tote' },
+        { name: 'Aria shoulder bag', path: '/products/aria-shoulder-bag' },
+      ],
+      numberOfItems: 12,
+    });
+    const mainEntity = data.mainEntity as Record<string, unknown>;
+    expect(mainEntity['@type']).toBe('ItemList');
+    expect(mainEntity.numberOfItems).toBe(12);
+    const list = mainEntity.itemListElement as Array<Record<string, unknown>>;
+    expect(list).toHaveLength(2);
+    expect(list[1]?.position).toBe(2);
+    expect(String(list[0]?.url)).toContain('/products/noor-structured-tote');
+  });
+
+  it('omits an empty ItemList', () => {
+    const data = collectionPageJsonLd({ name: 'Bags', path: '/categories/bags', items: [] });
+    expect(data.mainEntity).toBeUndefined();
+    expect(data['@type']).toBe('CollectionPage');
   });
 });
 

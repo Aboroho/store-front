@@ -1,12 +1,28 @@
 import Link from 'next/link';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { sanitizeRichHtml } from '@/lib/seo/sanitize-html';
-import { DELIVERY_ESTIMATES, POLICY_SUMMARY } from '@/config/commercial';
+import { DELIVERY_ESTIMATES } from '@/config/commercial';
+import type { DeliveryOverview, DeliveryRateView } from '@/features/commerce/delivery';
 import type { ProductDetailView } from '@/features/catalog/types';
 
-/** Product narrative, specifications and policy detail. Server-rendered HTML. */
-export function ProductInfo({ product }: { product: ProductDetailView }) {
+/**
+ * Product narrative, specifications and policy detail. Server-rendered HTML.
+ *
+ * Delivery charges shown here come from BMS (`GET /shipping/methods`); when BMS has no
+ * shipping configuration the charges are omitted rather than guessed. Policy copy links
+ * to the published policy pages instead of paraphrasing terms the store may not offer.
+ */
+export function ProductInfo({
+  product,
+  delivery,
+}: {
+  product: ProductDetailView;
+  delivery: DeliveryOverview;
+}) {
   const descriptionHtml = sanitizeRichHtml(product.descriptionHtml);
+  const uniqueRates = [delivery.insideDhaka, delivery.outsideDhaka]
+    .filter((rate): rate is DeliveryRateView => rate !== null)
+    .filter((rate, position, all) => all.findIndex((entry) => entry.label === rate.label) === position);
 
   return (
     <div className="mt-12 md:mt-16">
@@ -42,20 +58,76 @@ export function ProductInfo({ product }: { product: ProductDetailView }) {
 
         <aside className="md:pt-1">
           <Accordion type="single" collapsible defaultValue="delivery" className="border-t border-line">
+            {product.sizeGuide ? (
+              <AccordionItem value="size-guide">
+                <AccordionTrigger>
+                  {product.sizeGuide.title || 'Size guide'}
+                </AccordionTrigger>
+                <AccordionContent>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-[0.8125rem]">
+                      <thead>
+                        <tr className="border-b border-line">
+                          {product.sizeGuide.columns.map((column) => (
+                            <th
+                              key={column}
+                              scope="col"
+                              className="py-1.5 pr-3 font-medium text-ink-soft"
+                            >
+                              {column}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {product.sizeGuide.rows.map((row, rowIndex) => (
+                          <tr key={`row-${rowIndex}`} className="border-b border-line/60 last:border-0">
+                            {row.map((cell, cellIndex) => (
+                              <td
+                                key={`cell-${rowIndex}-${cellIndex}`}
+                                className="py-1.5 pr-3 tabular-nums text-ink"
+                              >
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {product.sizeGuide.notes ? (
+                    <p className="mt-2 text-[0.8125rem]">{product.sizeGuide.notes}</p>
+                  ) : null}
+                  <p className="mt-2 text-[0.75rem] text-ink-soft">
+                    Measurements are a reference. If you are between sizes, our team is happy to
+                    advise.
+                  </p>
+                </AccordionContent>
+              </AccordionItem>
+            ) : null}
             <AccordionItem value="delivery">
               <AccordionTrigger>Delivery</AccordionTrigger>
               <AccordionContent>
-                <ul className="space-y-1.5">
-                  <li>
-                    {DELIVERY_ESTIMATES.insideDhaka.label}: {DELIVERY_ESTIMATES.insideDhaka.timing.toLowerCase()}.
-                  </li>
-                  <li>
-                    {DELIVERY_ESTIMATES.outsideDhaka.label}: {DELIVERY_ESTIMATES.outsideDhaka.timing.toLowerCase()}.
-                  </li>
-                  <li>{DELIVERY_ESTIMATES.preorder.timing}.</li>
-                </ul>
-                <p className="mt-2 text-[0.8125rem]">{DELIVERY_ESTIMATES.disclaimer}</p>
-                <Link href="/shipping-policy" className="mt-2 inline-block text-[0.8125rem] text-primary underline-offset-4 hover:underline">
+                {uniqueRates.length > 0 ? (
+                  <ul className="space-y-1">
+                    {uniqueRates.map((rate) => (
+                      <li key={rate.label} className="flex items-baseline justify-between gap-3">
+                        <span>{rate.label}</span>
+                        <span className="tabular-nums text-ink">{rate.chargeLabel}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="mt-2 text-[0.8125rem]">{DELIVERY_ESTIMATES.timing}</p>
+                {product.requiresVariantSelection ? (
+                  <p className="mt-1 text-[0.8125rem]">
+                    Preorder pieces are sourced after ordering and may take longer.
+                  </p>
+                ) : null}
+                <Link
+                  href="/shipping-policy"
+                  className="mt-2 inline-block text-[0.8125rem] text-primary underline-offset-4 hover:underline"
+                >
                   Shipping policy
                 </Link>
               </AccordionContent>
@@ -63,9 +135,14 @@ export function ProductInfo({ product }: { product: ProductDetailView }) {
             <AccordionItem value="returns">
               <AccordionTrigger>Returns &amp; exchange</AccordionTrigger>
               <AccordionContent>
-                <p>{POLICY_SUMMARY.returns}</p>
-                <p className="mt-2">{POLICY_SUMMARY.exchange}</p>
-                <Link href="/return-and-exchange" className="mt-2 inline-block text-[0.8125rem] text-primary underline-offset-4 hover:underline">
+                <p>
+                  If something is not right, contact our team and we will review a return or
+                  exchange under our published policy.
+                </p>
+                <Link
+                  href="/return-and-exchange"
+                  className="mt-2 inline-block text-[0.8125rem] text-primary underline-offset-4 hover:underline"
+                >
                   Read the policy
                 </Link>
               </AccordionContent>
@@ -73,7 +150,7 @@ export function ProductInfo({ product }: { product: ProductDetailView }) {
             <AccordionItem value="payment">
               <AccordionTrigger>Payment</AccordionTrigger>
               <AccordionContent>
-                <p>{POLICY_SUMMARY.cod}</p>
+                <p>Pay cash when your order is delivered.</p>
                 <p className="mt-2">
                   There is no online payment at checkout — our team confirms every order by phone
                   before dispatch.

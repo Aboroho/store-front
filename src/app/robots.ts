@@ -1,5 +1,11 @@
 import type { MetadataRoute } from 'next';
-import { absoluteUrl } from '@/lib/seo/metadata';
+import { absoluteUrl } from '@/lib/site-url';
+
+/**
+ * Generated per request: the `Sitemap:` and `Host:` lines are absolute URLs built from
+ * the runtime `SITE_URL`, never a build-time constant.
+ */
+export const dynamic = 'force-dynamic';
 
 /**
  * Robots policy. Crawlers get the catalogue; private flows are disallowed and those

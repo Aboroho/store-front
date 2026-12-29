@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { COOKIE_NAMES } from '@/lib/session/cookies';
+import { getSiteUrl } from '@/lib/site-url';
 import { safeEqual } from '@/lib/security/sealed-cookie';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { apiFail } from './responses';
@@ -11,10 +12,86 @@ import { apiFail } from './responses';
  * route handler — client-side checks are never a control.
  */
 
+/**
+ * Number of reverse proxies in front of this container.
+ *
+ * Deployment is a single edge proxy (Dokploy/Traefik) terminating TLS, so the
+ * right-most `X-Forwarded-For` entry is the address that proxy observed and every
+ * entry a client sends to its left is attacker-controlled. Reading the left-most
+ * entry (the naive implementation) lets any client mint a fresh identity per request
+ * and bypass every rate limit. Configure `TRUSTED_PROXY_HOPS` when the topology
+ * differs; `0` ignores forwarding headers entirely.
+ */
+export function trustedProxyHops(): number {
+  const raw = process.env.TRUSTED_PROXY_HOPS;
+  if (raw === undefined || raw.trim() === '') return 1;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 10) return 1;
+  return parsed;
+}
+
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const IPV6 = /^[0-9a-f:.]{3,45}$/i;
+
+function isIp(value: string): boolean {
+  if (IPV4.test(value)) return value.split('.').every((part) => Number(part) <= 255);
+  return value.includes(':') && IPV6.test(value);
+}
+
+/** Client address for rate limiting, derived only from headers we trust. */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return request.headers.get('x-real-ip') ?? 'unknown';
+  const hops = trustedProxyHops();
+  if (hops > 0) {
+    const forwarded = request.headers.get('x-forwarded-for');
+    if (forwarded) {
+      const chain = forwarded
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      // With N trusted proxies the client address is the Nth entry from the right.
+      const candidate = chain[chain.length - hops];
+      if (candidate && isIp(candidate)) return candidate;
+    }
+    const realIp = request.headers.get('x-real-ip')?.trim();
+    if (realIp && isIp(realIp)) return realIp;
+  }
+  // No trusted forwarding information: fall back to one shared bucket rather than
+  // trusting a spoofable header.
+  return 'unknown';
+}
+
+const HOST_PATTERN = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+
+function firstHeaderValue(value: string | null): string | null {
+  return value?.split(',')[0]?.trim() || null;
+}
+
+/**
+ * The origin the browser actually used.
+ *
+ * `request.url` cannot be trusted for this: the standalone server builds it from its
+ * bind address (`HOSTNAME`), so it reports `http://0.0.0.0:3000` behind a proxy. The
+ * reverse proxy's `X-Forwarded-Host`/`X-Forwarded-Proto` (first hop) describe the public
+ * request; when they are absent the `Host` header is used. Anything that does not look
+ * like a hostname is rejected rather than interpolated.
+ */
+export function requestOrigin(request: Request): string | null {
+  const host = firstHeaderValue(request.headers.get('x-forwarded-host')) ?? request.headers.get('host')?.trim();
+  if (!host || !HOST_PATTERN.test(host)) {
+    try {
+      return new URL(request.url).origin;
+    } catch {
+      return null;
+    }
+  }
+  const forwardedProto = firstHeaderValue(request.headers.get('x-forwarded-proto'));
+  const proto =
+    forwardedProto === 'http' || forwardedProto === 'https'
+      ? forwardedProto
+      : request.url.startsWith('https:')
+        ? 'https'
+        : 'http';
+  return `${proto}://${host}`;
 }
 
 export function assertSameOrigin(request: Request): Response | null {
@@ -28,14 +105,20 @@ export function assertSameOrigin(request: Request): Response | null {
     // token check below still applies.
     return null;
   }
-  const requestUrl = new URL(request.url);
-  const allowed = new Set([requestUrl.origin]);
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    try {
-      allowed.add(new URL(process.env.NEXT_PUBLIC_SITE_URL).origin);
-    } catch {
-      /* ignore malformed env value here; validated in env module */
-    }
+  const allowed = new Set<string>();
+  const derived = requestOrigin(request);
+  if (derived) allowed.add(derived);
+  try {
+    // The browser used the request URL's origin.
+    allowed.add(new URL(request.url).origin);
+  } catch {
+    /* request.url is always absolute; ignore an unexpected parse failure */
+  }
+  try {
+    // Runtime-configured canonical origin (validated by @/lib/site-url).
+    allowed.add(new URL(getSiteUrl()).origin);
+  } catch {
+    /* unset/invalid canonical origin: the request origin remains the only allow-listed value */
   }
   if (!allowed.has(origin)) {
     return apiFail(403, 'FORBIDDEN_ORIGIN', 'This request was blocked for security reasons.');

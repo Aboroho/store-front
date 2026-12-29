@@ -30,6 +30,25 @@ export async function getHomeBanners(): Promise<BannerView[]> {
   }
 }
 
+/**
+ * Announcement strip copy. Only rendered when the store has published a banner for
+ * the `ANNOUNCEMENT` placement — the storefront never invents a promotion or a
+ * shipping promise to fill the bar.
+ */
+export async function getAnnouncementBanner(): Promise<BannerView | null> {
+  try {
+    const response = await listBanners('ANNOUNCEMENT');
+    const banner = response.banners
+      .slice()
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      .map(mapBanner)[0];
+    return banner ?? null;
+  } catch (error) {
+    if (!isBmsError(error)) throw error;
+    return null;
+  }
+}
+
 export async function getPromoBanners(): Promise<BannerView[]> {
   try {
     const response = await listBanners('HOME_PROMO');

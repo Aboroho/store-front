@@ -12,7 +12,6 @@ import { TrackEvent } from '@/components/analytics/track-event';
 import { dispatchCartUpdated } from '@/components/layout/cart-count-sync';
 import { apiFetch, ApiClientError } from '@/lib/api/client';
 import { formatMoney } from '@/lib/utils/money';
-import { DELIVERY_ESTIMATES } from '@/config/commercial';
 import type { CartView } from '@/features/cart/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -20,7 +19,14 @@ interface CartResponse {
   cart: CartView | null;
 }
 
-export function CartClient({ initialCart }: { initialCart: CartView }) {
+export function CartClient({
+  initialCart,
+  codEnabled = true,
+}: {
+  initialCart: CartView;
+  /** `site.codEnabled` from BMS. */
+  codEnabled?: boolean;
+}) {
   const [cart, setCart] = useState<CartView>(initialCart);
   const [busyLine, setBusyLine] = useState<string | null>(null);
   const [coupon, setCoupon] = useState('');
@@ -255,15 +261,10 @@ export function CartClient({ initialCart }: { initialCart: CartView }) {
                 Calculated at checkout
               </dd>
             </div>
-            <div className="flex justify-between border-t border-line pt-2 text-[1rem] font-medium">
-              <dt>Subtotal</dt>
-              <dd className="tabular-nums">{formatMoney(cart.totals.subtotal)}</dd>
-            </div>
           </dl>
 
-          <p className="mt-3 rounded-[3px] bg-muted px-3 py-2 text-[0.75rem] leading-relaxed text-ink-soft">
-            Delivery is confirmed by our store at checkout — {DELIVERY_ESTIMATES.insideDhaka.charge}{' '}
-            inside Dhaka, {DELIVERY_ESTIMATES.outsideDhaka.charge} elsewhere.
+          <p className="mt-3 text-[0.75rem] leading-relaxed text-ink-soft">
+            Delivery is added at checkout once your district is chosen, and confirmed on your order.
           </p>
 
           <div className="mt-5">
@@ -310,10 +311,39 @@ export function CartClient({ initialCart }: { initialCart: CartView }) {
           </Button>
 
           <p className="mt-3 text-center text-[0.75rem] text-ink-soft">
-            Cash on delivery · No online payment
+            {codEnabled ? 'Cash on delivery — no online payment.' : 'Our team confirms payment with you.'}
           </p>
         </div>
       </aside>
+
+      {/*
+        Mobile checkout bar, one bottom-nav height above the tab bar. The inline
+        summary is hidden below `lg` so the total is never shown twice.
+      */}
+      <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-30 border-t border-line bg-surface/95 px-4 py-2.5 shadow-[0_-6px_24px_-18px_rgb(41_35_38/0.5)] backdrop-blur-md lg:hidden">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[0.6875rem] uppercase tracking-[0.12em] text-ink-soft">Subtotal</p>
+            <p className="text-[0.9375rem] font-medium tabular-nums text-ink">
+              {formatMoney(cart.totals.subtotal)}
+            </p>
+          </div>
+          <Button asChild className="min-h-11 min-w-[9.5rem]">
+            <Link
+              href="/checkout"
+              className={cn(
+                'inline-flex items-center justify-center',
+                cart.hasUnavailableItems && 'pointer-events-none opacity-50',
+              )}
+              aria-disabled={cart.hasUnavailableItems || undefined}
+            >
+              Checkout
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <div className="h-[calc(var(--bottom-nav-height)+3.75rem)] lg:hidden" aria-hidden="true" />
 
       <TrackEvent
         event="ViewCart"

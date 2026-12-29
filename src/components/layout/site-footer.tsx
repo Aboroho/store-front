@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BRAND, FOOTER_NAV } from '@/config/brand';
 import { canonicalPathForSlug } from '@/config/content-routes';
 import { CookieSettings } from '@/components/analytics/cookie-settings';
-import { DELIVERY_ESTIMATES } from '@/config/commercial';
+import { POLICY_SUMMARY } from '@/config/commercial';
 import { Wordmark } from './wordmark';
 
 export function SiteFooter({
@@ -98,7 +98,7 @@ export function SiteFooter({
             <CookieSettings />
           </p>
           <p className="max-w-xl leading-relaxed">
-            {DELIVERY_ESTIMATES.insideDhaka.timing} in Dhaka · {DELIVERY_ESTIMATES.outsideDhaka.timing.replace('Usually delivered ', '')} elsewhere. {DELIVERY_ESTIMATES.disclaimer}
+            {POLICY_SUMMARY.charges} {POLICY_SUMMARY.exchange}
           </p>
         </div>
       </div>

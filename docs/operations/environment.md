@@ -9,12 +9,15 @@ Configuration is supplied at runtime. The image contains no secrets and no `.env
 | `BMS_API_BASE_URL` | `https://bms.example.com/api/ecommerce/v1` | Base URL of the Ecommerce API, including the version segment | Startup validation fails; every page shows the designed error state and `/api/health` reports `misconfigured` (503) |
 | `BMS_API_KEY` | `ec_live_…` | Site API credential (Bearer). **Server only.** | Same as above |
 | `SESSION_SECRET` | 48 random bytes, base64 | AES-256-GCM key that seals cart/customer/wishlist/checkout cookies | Startup validation fails; no cookie can be sealed, so no session works |
-| `NEXT_PUBLIC_SITE_URL` | `https://tasnim.example` | Canonical origin for metadata, OG URLs, origin checks, sitemap | Falls back to `http://localhost:3000`, which would poison canonicals in production — set it |
+| `SITE_URL` | `https://tasnim.example` | **Runtime** canonical origin: canonicals, OG URLs, JSON-LD, sitemap, origin checks, analytics `page_url`. Must be `https://` in production (loopback hosts allowed for local smoke tests) | The process logs a configuration error at startup and requests that need the origin fail fast. The image can be built without it — nothing is baked in at build time |
 
 Validation lives in `src/lib/bms/env.ts` and runs on first use: the base URL must be absolute
 http(s) and contain exactly one `/api/ecommerce/v1`, the key must match `^ec_(live|test)_`,
 and the secret must be at least 32 characters. A violation throws
 `BmsConfigurationError`, which surfaces as HTTP 503, not a 500 with a stack trace.
+`SITE_URL` is validated separately in `src/lib/site-url.ts` (absolute, origin only,
+`https` required in production) and checked once at server start by
+`src/instrumentation.ts`. `NEXT_PUBLIC_SITE_URL` is still read as a deprecated fallback.
 
 ## 2. Optional
 
@@ -25,6 +28,8 @@ and the secret must be at least 32 characters. A violation throws
 | `NEXT_PUBLIC_GA_ID` | unset | GA4 measurement id — fallback only; BMS `/tracking/config` wins |
 | `NEXT_PUBLIC_META_PIXEL_ID` | unset | Meta pixel id — fallback only |
 | `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | unset | TikTok pixel id — fallback only |
+| `TRUSTED_PROXY_HOPS` | `1` | How many reverse proxies sit in front of the app. The client address for rate limiting is taken that many entries from the **right** of `X-Forwarded-For`, so a spoofed left-hand entry cannot mint a fresh identity. `0` ignores forwarding headers entirely (one shared bucket) — do that only if the app is exposed directly |
+| `BMS_MEDIA_HOSTS` | unset | **Build-time** comma-separated allowlist of image CDN hosts for `next/image` (e.g. `cdn.tasnim.example,*.amazonaws.com`). The BMS API host is added automatically. A `**` wildcard is rejected by design |
 | `PORT` | `3000` | Runtime port (the container sets it) |
 | `HOSTNAME` | `0.0.0.0` | Bind address for the standalone server |
 | `NODE_ENV` | `production` in the image | — |
@@ -47,7 +52,7 @@ BMS_API_BASE_URL=http://localhost:4000/api/ecommerce/v1
 BMS_API_KEY=ec_test_mock_key_1234
 BMS_TRACKING_PUBLIC_KEY=ec_track_mock_key_5678
 SESSION_SECRET=dev-only-secret-at-least-32-characters-long
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+SITE_URL=http://localhost:3000
 ```
 
 Start both processes:

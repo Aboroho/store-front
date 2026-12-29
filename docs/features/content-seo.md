@@ -42,7 +42,7 @@ buildPageMetadata({
 
 Behaviour worth knowing:
 
-- `alternates.canonical` is absolute, built from `NEXT_PUBLIC_SITE_URL`.
+- `alternates.canonical` is absolute, built from `SITE_URL` (runtime).
 - A title that already ends with the store name (`… · Tasnim`) is emitted as `{ absolute }`, so
   the layout's `%s · Tasnim` template cannot produce "Tasnim · Tasnim".
 - `noindex` sets both the standard and Googlebot directives.
@@ -118,3 +118,21 @@ curl -s localhost:3000/robots.txt
 
 The API integration suite asserts the sitemap excludes private paths, that private pages carry
 `noindex`, and that the PDP emits `Product` JSON-LD.
+
+
+## Sitemap and robots
+
+- `/sitemap.xml` and `/robots.txt` are rendered **per request** (`dynamic = 'force-dynamic'`):
+  every `<loc>` is absolute and built from the runtime `SITE_URL`, so a build made
+  without the deployment's domain can never publish `http://localhost:3000` canonicals.
+- Product coverage pages `GET /catalog/products` at `pageSize=100` (the BMS maximum)
+  with bounded concurrency (3 pages at a time), de-duplicated slugs and a hard cap of
+  5,000 product URLs. BMS exposes no product sitemap endpoint; the Meta CSV feed is not a
+  sitemap and is not used.
+- Nothing that robots.txt disallows appears in the sitemap: `/cart`, `/checkout`,
+  `/account*`, `/wishlist`, `/search`, `/track-order`, `/api/*` are excluded from both.
+- `/track-order` is `noindex, nofollow` (transactional form) and is therefore neither
+  disallowed-but-listed nor listed-but-noindexed.
+- Pages that embed absolute URLs (home, catalogue, CMS pages, sitemap, robots) render per
+  request; their BMS reads stay cached through the cache policy registry, so the extra
+  render cost is negligible.

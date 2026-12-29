@@ -24,11 +24,16 @@ const MAX_QUANTITY = 10;
 export function PurchasePanel({
   product,
   initialSaved,
+  codEnabled,
   onVariantImageChange,
+  onGalleryRequest,
 }: {
   product: ProductDetailView;
   initialSaved: boolean;
+  /** `site.codEnabled` from BMS — the storefront never promises a payment method it cannot take. */
+  codEnabled: boolean;
   onVariantImageChange?: (imageUrl: string | undefined) => void;
+  onGalleryRequest?: () => void;
 }) {
   const [selection, setSelection] = useState(() =>
     defaultSelection(product.variants, product.attributeGroups),
@@ -171,7 +176,10 @@ export function PurchasePanel({
           compareAt={variant?.compareAtPrice ?? product.compareAtPrice}
           size="xl"
         />
-        <p className="mt-1 text-[0.75rem] text-ink-soft">Cash on delivery available · VAT included</p>
+        <p className="mt-1.5 text-[0.75rem] leading-relaxed text-ink-soft">
+          {codEnabled ? 'Cash on delivery available.' : 'Payment is confirmed by our team.'}{' '}
+          Delivery is added at checkout.
+        </p>
       </div>
 
       {product.attributeGroups.length > 0 ? (
@@ -183,7 +191,9 @@ export function PurchasePanel({
                 <legend className="mb-2 flex w-full items-center justify-between text-[0.8125rem] font-medium text-ink">
                   <span>
                     {group.name}
-                    {selectedValue ? <span className="ml-2 font-normal text-ink-soft">{selectedValue}</span> : null}
+                    {selectedValue ? (
+                      <span className="ml-2 font-normal text-ink-soft">: {selectedValue}</span>
+                    ) : null}
                   </span>
                 </legend>
                 <div className="flex flex-wrap gap-2">
@@ -203,7 +213,7 @@ export function PurchasePanel({
                         aria-pressed={selected}
                         disabled={!available}
                         className={cn(
-                          'min-w-11 rounded-[3px] border px-3 py-2 text-[0.8125rem] transition-colors',
+                          'min-h-11 min-w-12 rounded-[2px] border px-3.5 text-[0.875rem] transition-colors',
                           selected
                             ? 'border-primary bg-primary text-white'
                             : 'border-line-strong text-ink hover:border-primary hover:text-primary',
@@ -221,8 +231,12 @@ export function PurchasePanel({
         </div>
       ) : null}
 
+      <p aria-live="polite" className="sr-only">
+        {variant && selectedInStock ? `${variant.label} in stock` : 'Selected option is out of stock'}
+      </p>
+
       <div className="mt-6 flex items-center gap-3">
-        <div className="inline-flex h-12 items-center rounded-[3px] border border-line-strong">
+        <div className="inline-flex h-12 items-center rounded-[2px] border border-line-strong">
           <button
             type="button"
             onClick={() => setQuantity((value) => Math.max(1, value - 1))}
@@ -261,18 +275,36 @@ export function PurchasePanel({
         <WishlistButton productId={product.id} initialSaved={initialSaved} variant="full" className="shrink-0" />
       </div>
 
-      {/* Mobile sticky purchase bar */}
-      <div className="safe-bottom fixed inset-x-0 bottom-[var(--bottom-nav-height)] z-30 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-md md:hidden">
+      {/*
+        Mobile sticky purchase bar. It sits exactly one bottom-nav height above the
+        fixed tab bar and inherits the device safe-area inset through that offset, so
+        the two never overlap nor float over the home indicator.
+      */}
+      <div
+        className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-30 border-t border-line bg-surface/95 px-4 py-2.5 shadow-[0_-6px_24px_-18px_rgb(41_35_38/0.5)] backdrop-blur-md md:hidden"
+        data-testid="pdp-sticky-bar"
+      >
         <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => {
+              onGalleryRequest?.();
+              document.getElementById('pdp-gallery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="min-w-0 flex-1 text-left"
+          >
             <p className="truncate text-[0.75rem] text-ink-soft">
               {variant ? variant.label : product.title}
             </p>
             <p className="text-[0.9375rem] font-medium tabular-nums text-ink">
               {formatMoney(variant?.price ?? product.priceFrom)}
             </p>
-          </div>
-          <Button onClick={addToCart} disabled={pending || !selectedInStock} className="min-w-[9.5rem]">
+          </button>
+          <Button
+            onClick={addToCart}
+            disabled={pending || !selectedInStock}
+            className="min-h-11 min-w-[9.5rem]"
+          >
             {pending ? 'Adding…' : selectedInStock ? 'Add to bag' : 'Out of stock'}
           </Button>
         </div>

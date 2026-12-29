@@ -139,28 +139,40 @@ export function productJsonLd(
   };
 }
 
+/**
+ * Collection structured data.
+ *
+ * An `ItemList` is only emitted when the page actually rendered products: an empty
+ * `itemListElement` array is invalid structured data and Search Console reports it.
+ */
 export function collectionPageJsonLd(input: {
   name: string;
   description?: string;
   path: string;
   items: Array<{ name: string; path: string }>;
+  numberOfItems?: number;
 }): JsonLd {
-  return {
+  const page: JsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: input.name,
     description: input.description,
     url: absoluteUrl(input.path),
-    mainEntity: {
-      '@type': 'ItemList',
-      itemListElement: input.items.map((item, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        name: item.name,
-        url: absoluteUrl(item.path),
-      })),
-    },
   };
+
+  if (input.items.length === 0) return page;
+
+  page.mainEntity = {
+    '@type': 'ItemList',
+    numberOfItems: input.numberOfItems ?? input.items.length,
+    itemListElement: input.items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      url: absoluteUrl(item.path),
+    })),
+  };
+  return page;
 }
 
 export function webPageJsonLd(input: { name: string; description?: string; path: string }): JsonLd {

@@ -96,7 +96,7 @@ Remember each replica keeps its own counters, so scaling multiplies effective ca
 
 ## 9. Search engine issues
 
-- Canonicals are absolute and built from `NEXT_PUBLIC_SITE_URL`. If that value is wrong, every
+- Canonicals are absolute and built from the runtime `SITE_URL`. If that value is wrong, every
   canonical is wrong: fix the env var and redeploy rather than editing metadata.
 - Private pages must stay `noindex`; the integration suite asserts this. If a page has become
   indexable, check that its `generateMetadata` still sets `noindex: true`.

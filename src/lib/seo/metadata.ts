@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
+import { absoluteUrl, getSiteUrl } from '@/lib/site-url';
 
+/**
+ * The canonical origin is resolved at runtime (see `@/lib/site-url`), never baked in
+ * at build time.
+ */
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  return getSiteUrl();
 }
 
-export function absoluteUrl(path: string): string {
-  if (/^https?:\/\//.test(path)) return path;
-  return `${siteUrl()}${path.startsWith('/') ? path : `/${path}`}`;
-}
+export { absoluteUrl };
 
 export interface PageMetadataInput {
   title: string;

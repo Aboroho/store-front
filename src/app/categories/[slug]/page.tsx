@@ -1,13 +1,21 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CatalogueSection } from '@/components/catalog/catalogue-section';
-import { getCategories, parseFilters } from '@/features/catalog/service';
+import { getBrands, getCatalogue, getCategories, parseFilters } from '@/features/catalog/service';
 import { getSite } from '@/lib/site';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { breadcrumbJsonLd, collectionPageJsonLd } from '@/lib/seo/jsonld';
 import { JsonLdScript } from '@/components/seo/json-ld';
 
-export const revalidate = 300;
+/**
+ * Rendered per request.
+ *
+ * The canonical URL, Open Graph URLs and JSON-LD embedded in this page are absolute and
+ * come from the **runtime** `SITE_URL`, so the HTML cannot be frozen at build time
+ * (where the deployment's domain is not known). The BMS reads this page performs are
+ * cached independently by the cache policy registry, so rendering here is cheap.
+ */
+export const dynamic = 'force-dynamic';
 
 const RESERVED = new Set(['new', 'sale', 'all']);
 
@@ -57,11 +65,23 @@ export default async function CategoryPage({
   if (!category) notFound();
 
   const filters = { ...parseFilters(rawParams), category: category.slug };
+  const [catalogue, categories, brands] = await Promise.all([
+    getCatalogue(filters),
+    getCategories(),
+    getBrands(),
+  ]);
+  const listItems = catalogue.products.map((product) => ({
+    name: product.title,
+    path: `/products/${product.slug}`,
+  }));
 
   return (
     <>
       <CatalogueSection
         filters={filters}
+        catalogue={catalogue}
+        categories={categories}
+        brands={brands}
         basePath={`/categories/${category.slug}`}
         eyebrow="Collection"
         title={category.name}
@@ -77,7 +97,8 @@ export default async function CategoryPage({
             name: category.name,
             description: category.description,
             path: `/categories/${category.slug}`,
-            items: [],
+            items: listItems,
+            numberOfItems: catalogue.pagination.total,
           }),
           breadcrumbJsonLd([
             { name: 'Home', path: '/' },

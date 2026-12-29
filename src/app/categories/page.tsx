@@ -9,7 +9,15 @@ import { breadcrumbJsonLd, collectionPageJsonLd } from '@/lib/seo/jsonld';
 import { JsonLdScript } from '@/components/seo/json-ld';
 import { EmptyState } from '@/components/ui/feedback';
 
-export const revalidate = 600;
+/**
+ * Rendered per request.
+ *
+ * The canonical URL, Open Graph URLs and JSON-LD embedded in this page are absolute and
+ * come from the **runtime** `SITE_URL`, so the HTML cannot be frozen at build time
+ * (where the deployment's domain is not known). The BMS reads this page performs are
+ * cached independently by the cache policy registry, so rendering here is cheap.
+ */
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSite();

@@ -115,12 +115,21 @@ Designed, not accidental:
 
 ## 6. Layout and navigation
 
-- **Mobile:** sticky header with menu, wordmark, search, bag; bottom tab bar (Shop, Search,
-  Bag, Account) with `--bottom-nav-height` reserved so content never hides behind it.
-- **Desktop:** the same header with inline primary nav and a right-aligned action cluster;
-  the mobile drawer and tab bar disappear.
-- Two-column PDP from `md`: sticky gallery left, purchase panel right, sticky mobile
-  add-to-bag bar appears only when the main button scrolls out of view.
+- **Mobile header** is deliberately minimal: wordmark, search, bag. Nothing else competes for
+  a 360px row, and a navigation drawer does not exist because the tab bar covers navigation.
+- **Mobile tab bar** is fixed with exactly five destinations: Home, Shop, Search, Bag, Account.
+  The bag badge belongs to the Bag tab only; the wishlist has no tab (it lives in the account
+  area and on product cards). Every tab is at least 44px tall, and `--bottom-nav-height`
+  plus `env(safe-area-inset-bottom)` is reserved on `<main>` so content never hides behind it.
+- **Announcement strip** renders only when the CMS publishes an `ANNOUNCEMENT` banner — the
+  storefront never invents a promotion, an offer or a shipping promise for that bar.
+- **Desktop:** inline primary nav (New in, Shoes, Bags, Shop all, Our story), search, account and
+  bag on the right. No "Sale" entry: BMS exposes no sale filter, and a sort order is not a sale.
+- **PDP:** two columns from `md` with a sticky gallery. On mobile the sticky purchase bar sits
+  exactly one tab-bar height above the tab bar (plus the safe-area inset), so both stay reachable
+  and neither covers the other. Page content reserves that height.
+- **Cart:** mobile checkout bar mirrors the PDP bar; the inline summary is desktop-only so the
+  subtotal is never rendered twice.
 
 ## 7. Editorial voice
 
@@ -135,10 +144,14 @@ exclamation marks, never urgency theatre, never "Oops".
 | "Login failed" | "That email or password did not match. Please try again." |
 | "Invalid phone" | "Enter a valid Bangladeshi mobile number, e.g. 01712345678." |
 
-Commerce copy that is a *claim* rather than an API value lives in `src/config/commercial.ts`
-and is display-only: Dhaka delivery ~৳80 / 1 day, outside Dhaka ~৳150 / 2–3 days, pre-order
-15–25 days, 7-day exchange. The authoritative charge is always what BMS returns; the copy is
-always paired with "Delivery charges are calculated by our store at checkout".
+Commercial copy is split by ownership:
+
+- **Charges** come only from BMS (`GET /shipping/methods` via `features/commerce/delivery.ts`).
+  No fee is hardcoded anywhere; if BMS has no shipping configuration the charge line is omitted.
+- **Cash on delivery** copy renders only when `GET /site` reports `codEnabled: true`.
+- **Policies** (returns, exchange, shipping) are linked, never paraphrased into a promise.
+- What remains in `src/config/commercial.ts` is the single place for language BMS has no setting
+  for: indicative delivery wording and the four trust points.
 
 ## 8. Accessibility checklist
 

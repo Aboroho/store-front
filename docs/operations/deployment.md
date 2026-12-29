@@ -17,19 +17,22 @@ Runtime properties:
 
 - `USER nextjs` — the process cannot write outside `/app`.
 - `output: 'standalone'` — `server.js` serves pages and route handlers; no `next start` needed.
-- No secrets baked in; build args are limited to `NEXT_PUBLIC_SITE_URL`.
+- No application configuration is baked in. `SITE_URL`, the BMS credentials and
+  `SESSION_SECRET` are read at runtime, so one image is promoted across environments.
+  The only build-time input is the optional `BMS_MEDIA_HOSTS` image allowlist.
 - `HEALTHCHECK` calls `/api/health` (liveness only, so a BMS blip cannot restart a healthy
   container).
 
 Build and run locally:
 
 ```bash
-docker build -t tasnim-storefront .
+# Build-time only: image CDN hosts (comma separated). Not a secret.
+docker build --build-arg BMS_MEDIA_HOSTS=cdn.tasnim.example -t tasnim-storefront .
 docker run --rm -p 3000:3000 \
   -e BMS_API_BASE_URL=https://bms.example.com/api/ecommerce/v1 \
   -e BMS_API_KEY=ec_live_xxx \
   -e SESSION_SECRET="$(openssl rand -base64 48)" \
-  -e NEXT_PUBLIC_SITE_URL=https://tasnim.example \
+  -e SITE_URL=https://tasnim.example \
   tasnim-storefront
 ```
 
@@ -41,7 +44,7 @@ docker run --rm -p 3000:3000 \
    - Dockerfile path `Dockerfile`, build context `.`.
 
 2. **Environment**
-   - Set `BMS_API_BASE_URL`, `BMS_API_KEY`, `SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL`.
+   - Set `BMS_API_BASE_URL`, `BMS_API_KEY`, `SESSION_SECRET`, `SITE_URL`.
    - Optionally `BMS_TIMEOUT_MS`, `BMS_TRACKING_PUBLIC_KEY`, pixel fallbacks.
    - Mark `BMS_API_KEY`, `SESSION_SECRET` and (if used) `BMS_TRACKING_PUBLIC_KEY` as secrets.
 
@@ -78,7 +81,8 @@ services:
       BMS_API_BASE_URL: ${BMS_API_BASE_URL}
       BMS_API_KEY: ${BMS_API_KEY}
       SESSION_SECRET: ${SESSION_SECRET}
-      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      SITE_URL: ${SITE_URL}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       BMS_TRACKING_PUBLIC_KEY: ${BMS_TRACKING_PUBLIC_KEY:-}
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/api/health']
@@ -90,8 +94,11 @@ services:
 
 ## 3. Reverse proxy notes
 
-- Forward `X-Forwarded-For` and `X-Forwarded-Proto`; the app uses the former for rate-limit
-  keys and the latter implicitly via `NEXT_PUBLIC_SITE_URL`.
+- Forward `X-Forwarded-For` and `X-Forwarded-Proto`. Rate-limit keys use the
+  `TRUSTED_PROXY_HOPS`-th entry from the right of `X-Forwarded-For` (default 1, i.e. the
+  address your edge observed), so client-supplied entries cannot bypass limits. Increase
+  `TRUSTED_PROXY_HOPS` if you add another proxy in front; set `0` only when the app is
+  directly exposed.
 - Do not strip cookies: cart, customer, wishlist, checkout, CSRF and consent are all cookie
   based.
 - Do not cache `/api/*`, `/cart`, `/checkout`, `/account*`, `/wishlist` or `/track-order` at the
@@ -126,6 +133,7 @@ horizontal scaling is safe:
 - [ ] A test product page shows price, sizes and delivery copy
 - [ ] Add to bag → cart → checkout quote returns a district-based delivery charge
 - [ ] `robots.txt` and `sitemap.xml` are reachable and reference the production domain
-- [ ] `NEXT_PUBLIC_SITE_URL` matches the public origin (canonicals are absolute)
+- [ ] `SITE_URL` matches the public origin and is `https://` (canonicals are absolute)
+- [ ] `curl -s $SITE_URL/sitemap.xml | head` lists the production domain
 - [ ] Order confirmation email/receipt path works (BMS responsibility)
 - [ ] No `NEXT_PUBLIC_BMS_*` variables exist in the environment

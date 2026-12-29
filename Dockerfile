@@ -21,10 +21,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Build-time configuration. BMS is contacted for branding/pages during prerender;
-# unreachable BMS degrades gracefully, so no private key is required to build.
-ARG NEXT_PUBLIC_SITE_URL="http://localhost:3000"
-ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+# Optional build-time input: the image CDN allowlist for next/image. Not a secret and
+# not required (local images work without it).
+ARG BMS_MEDIA_HOSTS=""
+ENV BMS_MEDIA_HOSTS=$BMS_MEDIA_HOSTS
+
+# No application configuration is baked into the image: SITE_URL, BMS credentials
+# and SESSION_SECRET are supplied at runtime by the platform, so one image can be
+# promoted between environments. BMS is contacted for branding/pages during
+# prerender and unreachable BMS degrades gracefully, so no key is needed to build.
 RUN npm run build
 
 FROM node:22-alpine AS runner

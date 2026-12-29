@@ -18,7 +18,7 @@ import { checkoutFormSchema, type CheckoutFormValues } from '@/features/checkout
 import type { CartView } from '@/features/cart/types';
 import type { DistrictOption } from '@/features/checkout/locations';
 import { formatMoney } from '@/lib/utils/money';
-import { DELIVERY_ESTIMATES, POLICY_SUMMARY } from '@/config/commercial';
+import { POLICY_SUMMARY } from '@/config/commercial';
 
 interface QuoteResponse {
   quote: {
@@ -424,9 +424,8 @@ export function CheckoutForm({ cart, districts, defaults }: CheckoutFormProps) {
 
           {!deliveryCharge ? (
             <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-soft">
-              {DELIVERY_ESTIMATES.insideDhaka.charge} inside Dhaka,{' '}
-              {DELIVERY_ESTIMATES.outsideDhaka.charge} elsewhere. The final charge is confirmed by
-              our store before your order is accepted.
+              The delivery charge for your district is confirmed by our store before your order is
+              accepted.
             </p>
           ) : null}
 

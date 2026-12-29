@@ -248,6 +248,29 @@ function listItem(product) {
   };
 }
 
+/**
+ * Fixture size chart for footwear, mirroring the shape BMS publishes (product override
+ * or the category guide). Purely mock data so the storefront's size-guide UI can be
+ * exercised end to end; never shipped as production content.
+ */
+const FOOTWEAR_SIZE_GUIDE = {
+  title: 'Size guide',
+  notes: 'Measure your foot from heel to longest toe while standing.',
+  categoryName: 'Shoes',
+  chart: {
+    columns: ['EU', 'UK', 'US', 'Foot length (cm)'],
+    rows: [
+      ['36', '3.5', '6', '22.5'],
+      ['37', '4', '6.5', '23.0'],
+      ['38', '5', '7', '24.0'],
+      ['39', '6', '8', '24.5'],
+      ['40', '6.5', '8.5', '25.5'],
+    ],
+  },
+};
+
+const FOOTWEAR_CATEGORY_SLUGS = new Set(['shoes', 'heels', 'flats', 'sandals']);
+
 function detailItem(product) {
   return {
     id: product.id,
@@ -266,6 +289,7 @@ function detailItem(product) {
     variants: product.variants.map(publicVariant),
     seo: product.seo,
     tags: product.tags,
+    sizeGuide: FOOTWEAR_CATEGORY_SLUGS.has(product.categorySlug) ? FOOTWEAR_SIZE_GUIDE : null,
   };
 }
 

@@ -50,6 +50,14 @@ export interface ProductCardView {
   variantCount: number;
 }
 
+export interface SizeGuideView {
+  title?: string;
+  notes?: string;
+  categoryName?: string;
+  columns: string[];
+  rows: string[][];
+}
+
 export interface ProductDetailView extends ProductCardView {
   shortDescription?: string;
   descriptionHtml?: string;
@@ -57,7 +65,7 @@ export interface ProductDetailView extends ProductCardView {
   specifications: Array<{ label: string; value: string }>;
   variants: VariantView[];
   attributeGroups: ProductAttributeGroup[];
-  sizeGuide?: unknown;
+  sizeGuide?: SizeGuideView;
   seo: { title?: string; description?: string; canonicalUrl?: string };
   social: { title?: string; description?: string; imageUrl?: string };
   tags: string[];

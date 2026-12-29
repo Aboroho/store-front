@@ -38,7 +38,7 @@ Failure:
 Every mutation runs `guardMutation`:
 
 1. **Origin** — if `Origin` is present it must equal the request origin or
-   `NEXT_PUBLIC_SITE_URL`; `Sec-Fetch-Site` must be `same-origin`/`none`.
+   `SITE_URL` (runtime); `Sec-Fetch-Site` must be `same-origin`/`none`.
 2. **CSRF** — `x-csrf-token` must equal the `tasnim_csrf` cookie (seeded by `proxy.ts`).
 3. **Rate limit** — per IP, per scope, in memory.
 4. **Body** — `readJson` enforces `application/json`, a 64 KB cap and a `.strict()` schema.
@@ -164,3 +164,35 @@ Client event allow-list: `PageView`, `ViewContent`, `ViewCart`, `AddToCart`,
 
 The liveness form is what the container health check uses, so a BMS blip does not restart a
 healthy container.
+
+
+## Rate limiting
+
+Every state-changing storefront endpoint runs the same guard: same-origin check →
+CSRF double-submit → in-memory rate limit keyed by client address. The limiter is
+**per process** (`src/lib/security/rate-limit.ts`), so with N replicas the effective
+limit is N × the value below. BMS applies its own limits server-side; these only protect
+the storefront's own route handlers.
+
+| Scope | Limit | Window |
+| --- | --- | --- |
+| `checkout.order` | 8 | 60 s |
+| `checkout.quote` | 90 | 60 s |
+| `cart.add` | 90 | 60 s |
+| `cart.update` / `cart.remove` | 120 | 60 s |
+| `cart.delete` | 20 | 60 s |
+| `cart.read` | 240 | 60 s |
+| `account.login` | 8 | 60 s |
+| `account.register` | 5 | 10 min |
+| `account.password` | 6 | 10 min |
+| `account.reset.request` | 5 | 15 min |
+| `account.reset.confirm` | 8 | 15 min |
+| `orders.track.guest` | 6 | 60 s |
+| `reviews.submit` | 6 | 60 s |
+| `tracking.event` | 120 | 60 s |
+| `search.suggestions` | 90 | 60 s |
+| `availability.read` | 90 | 60 s |
+
+The client address comes from `X-Forwarded-For`, read `TRUSTED_PROXY_HOPS` entries from
+the right (default 1). With no trusted forwarding information the limiter falls back to a
+single shared bucket instead of trusting a spoofable header.

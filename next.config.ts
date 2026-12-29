@@ -1,20 +1,56 @@
 import type { NextConfig } from 'next';
 
+/**
+ * Remote image allowlist.
+ *
+ * `next/image` only optimises and serves remote images from hosts named here. BMS
+ * media lives on a per-deployment CDN, so the hosts are supplied at build time via
+ * `BMS_MEDIA_HOSTS` (comma separated, `*.` subdomain wildcards allowed) and the BMS
+ * API host is added automatically. A catch-all `**` is rejected on purpose: it would
+ * turn the image optimiser into an open proxy for any internet host.
+ */
+function remoteImagePatterns(): NonNullable<NextConfig['images']>['remotePatterns'] {
+  const patterns: NonNullable<NextConfig['images']>['remotePatterns'] = [];
+  const push = (hostname: string) => {
+    const host = hostname.trim().toLowerCase();
+    if (!host || host === '**' || host.includes('/') || host.includes(':')) return;
+    patterns.push({ protocol: 'https', hostname: host });
+  };
+
+  for (const host of (process.env.BMS_MEDIA_HOSTS ?? '').split(',')) push(host);
+
+  const bmsBase = process.env.BMS_API_BASE_URL;
+  if (bmsBase) {
+    try {
+      push(new URL(bmsBase).hostname);
+    } catch {
+      /* an invalid base URL is reported by the runtime env validation */
+    }
+  }
+
+  // Local development and the bundled mock BMS serve images over plain http.
+  if (process.env.NODE_ENV !== 'production') {
+    patterns.push({ protocol: 'http', hostname: 'localhost' });
+    patterns.push({ protocol: 'http', hostname: '127.0.0.1' });
+  }
+
+  // De-duplicate while keeping the configured order.
+  return patterns.filter(
+    (pattern, index) => patterns.findIndex((entry) => entry.hostname === pattern.hostname) === index,
+  );
+}
+
 const nextConfig: NextConfig = {
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
 
-  // Product media is served from the BMS media/CDN host, which is configured per
-  // deployment and not known at build time. Only HTTPS remote images are allowed.
+  // Only allow-listed hosts may be optimised; see `remoteImagePatterns`.
   images: {
     formats: ['image/avif', 'image/webp'],
-    remotePatterns: [
-      { protocol: 'https', hostname: '**' },
-      { protocol: 'http', hostname: 'localhost' },
-      { protocol: 'http', hostname: '127.0.0.1' },
-    ],
+    remotePatterns: remoteImagePatterns(),
+    dangerouslyAllowSVG: false,
     deviceSizes: [360, 414, 640, 768, 1024, 1280, 1536, 1920],
     imageSizes: [64, 96, 128, 160, 200, 256, 320, 384],
   },

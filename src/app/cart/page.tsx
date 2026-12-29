@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CartPage() {
-  const cart = await getCartForDisplay();
+  const [cart, site] = await Promise.all([getCartForDisplay(), getSite()]);
 
   return (
     <div className="container-page pt-8 md:pt-12">
@@ -41,7 +41,7 @@ export default async function CartPage() {
           }
         />
       ) : (
-        <CartClient initialCart={cart} />
+        <CartClient initialCart={cart} codEnabled={site.codEnabled} />
       )}
     </div>
   );

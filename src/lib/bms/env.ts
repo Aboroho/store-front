@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { BmsConfigurationError } from './errors';
+import { getSiteUrl, SiteUrlError } from '@/lib/site-url';
 
 /**
  * Server-only environment validation.
@@ -23,6 +24,7 @@ const rawEnvSchema = z.object({
     .string()
     .min(32, 'SESSION_SECRET must be at least 32 characters')
     .optional(),
+  /** Deprecated: `SITE_URL` is the runtime source of truth (see src/lib/site-url.ts). */
   NEXT_PUBLIC_SITE_URL: z.string().url().optional(),
   BMS_TRACKING_PUBLIC_KEY: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -112,7 +114,18 @@ export function getServerEnv(): ServerEnv {
     );
   }
 
-  const siteUrl = (value.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  // Runtime-resolved, validated canonical origin (never a build-time constant).
+  // A missing/invalid origin is reported through the same configuration error the
+  // health endpoint already maps to a 503 `misconfigured` response.
+  let siteUrl: string;
+  try {
+    siteUrl = getSiteUrl();
+  } catch (error) {
+    if (error instanceof SiteUrlError) {
+      throw new BmsConfigurationError(error.message);
+    }
+    throw error;
+  }
 
   cached = {
     bmsBaseUrl: normalizeBmsBaseUrl(value.BMS_API_BASE_URL),

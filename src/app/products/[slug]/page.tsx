@@ -16,6 +16,7 @@ import {
 import { getWishlistProductIds } from '@/features/wishlist/service';
 import { getCurrentCustomer } from '@/lib/session/customer';
 import { getSite } from '@/lib/site';
+import { getDeliveryOverview } from '@/features/commerce/delivery';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/seo/jsonld';
 
@@ -38,11 +39,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
   const description =
     product.seo.description ??
+    product.social.description ??
     product.shortDescription ??
-    `${product.title} at ${site.name} — cash on delivery across Bangladesh.`;
+    `${product.title} at ${site.name}${site.codEnabled ? ' — cash on delivery across Bangladesh' : ''}.`;
 
   return buildPageMetadata({
-    title: product.seo.title ?? product.title,
+    title: product.seo.title ?? product.social.title ?? product.title,
     description,
     path: product.seo.canonicalUrl ?? `/products/${product.slug}`,
     imageUrl: product.social.imageUrl ?? product.images[0]?.url,
@@ -60,11 +62,13 @@ export default async function ProductPage({ params }: { params: Params }) {
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [related, reviews, customer, wishlistIds] = await Promise.all([
+  const [related, reviews, customer, wishlistIds, site, delivery] = await Promise.all([
     getRelated(product.id, 4),
     getProductReviews(product.id, 1),
     getCurrentCustomer(),
     getWishlistProductIds(),
+    getSite(),
+    getDeliveryOverview(),
   ]);
 
   const inWishlist = wishlistIds.includes(product.id);
@@ -103,9 +107,9 @@ export default async function ProductPage({ params }: { params: Params }) {
         </ol>
       </nav>
 
-      <ProductView product={product} initialSaved={inWishlist} />
+      <ProductView product={product} initialSaved={inWishlist} codEnabled={site.codEnabled} />
 
-      <ProductInfo product={product} />
+      <ProductInfo product={product} delivery={delivery} />
 
       <ReviewSection
         productId={product.id}

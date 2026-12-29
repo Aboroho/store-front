@@ -95,12 +95,97 @@ test.describe('mobile purchase journey', () => {
     await expect(page.getByText(/cash on delivery/i).first()).toBeVisible();
   });
 
-  test('the mobile tab bar reaches the bag and the account', async ({ page }) => {
+  test('the mobile tab bar holds exactly Home, Shop, Search, Bag and Account', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     const tabBar = page.getByRole('navigation', { name: /mobile navigation/i });
     await expect(tabBar).toBeVisible();
-    await tabBar.getByRole('link', { name: /bag|cart/i }).click();
+
+    const labels = ['Home', 'Shop', 'Search', 'Bag', 'Account'];
+    for (const label of labels) {
+      await expect(tabBar.getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible();
+    }
+    // Exactly five destinations: no wishlist, no duplicate bag link under Shop.
+    await expect(tabBar.getByRole('link')).toHaveCount(5);
+    await expect(tabBar.getByRole('link', { name: /wishlist|saved/i })).toHaveCount(0);
+
+    // Every tab is a 44px+ tap target.
+    const box = await tabBar.getByRole('link', { name: /^Shop/ }).boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await tabBar.getByRole('link', { name: /^Bag/ }).click();
     await expect(page.getByRole('heading', { name: /your bag/i })).toBeVisible();
+  });
+
+  test('the bag count badge lives on the Bag tab only', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/products/aria-pointed-heel');
+    await page.getByRole('button', { name: '36', exact: true }).click();
+    await page.getByRole('button', { name: /add to bag/i }).first().click();
+
+    const tabBar = page.getByRole('navigation', { name: /mobile navigation/i });
+    await expect(tabBar.getByRole('link', { name: /^Bag, 1 item/ })).toBeVisible();
+    await expect(tabBar.getByRole('link', { name: /^Shop/ })).not.toContainText(/\d/);
+  });
+});
+
+test.describe('product gallery and purchase bar', () => {
+  test('swiping the gallery updates the indicator, and tapping an indicator moves the carousel', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/products/aria-pointed-heel');
+
+    const firstDot = page.getByRole('button', { name: /show image 1/i }).first();
+    const secondDot = page.getByRole('button', { name: /show image 2/i }).first();
+    if ((await secondDot.count()) === 0) test.skip(true, 'fixture has a single image');
+
+    await expect(firstDot).toHaveAttribute('aria-current', 'true');
+    await secondDot.click();
+    await expect(secondDot).toHaveAttribute('aria-current', 'true');
+    await expect(firstDot).not.toHaveAttribute('aria-current', 'true');
+  });
+
+  test('choosing a size shows it in the sticky purchase bar above the tab bar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/products/aria-pointed-heel');
+
+    await page.getByRole('button', { name: '37', exact: true }).click();
+
+    const sticky = page.getByTestId('pdp-sticky-bar');
+    await expect(sticky).toBeVisible();
+    await expect(sticky).toContainText('37');
+
+    // The sticky bar must sit above the fixed tab bar, never underneath it.
+    const stickyBox = await sticky.boundingBox();
+    const tabBarBox = await page
+      .getByRole('navigation', { name: /mobile navigation/i })
+      .boundingBox();
+    expect(stickyBox && tabBarBox ? stickyBox.y + stickyBox.height : 0).toBeLessThanOrEqual(
+      tabBarBox?.y ?? 0,
+    );
+  });
+});
+
+test.describe('cart operations', () => {
+  test('increments, removes and keeps the subtotal in step', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/products/aria-pointed-heel');
+    await page.getByRole('button', { name: '36', exact: true }).click();
+    await page.getByRole('button', { name: /add to bag/i }).first().click();
+    await page.goto('/cart');
+
+    await expect(page.getByRole('heading', { name: /your bag/i })).toBeVisible();
+    await page.getByRole('button', { name: /increase quantity/i }).first().click();
+    await expect(page.getByRole('button', { name: /remove /i }).first()).toBeVisible();
+
+    // Removing the only line empties the bag.
+    await page.getByRole('button', { name: /remove /i }).first().click();
+    await expect(page.getByText(/your bag is empty/i)).toBeVisible();
   });
 });
 

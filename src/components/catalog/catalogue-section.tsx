@@ -4,16 +4,27 @@ import { ProductGrid, ProductGridEmpty } from './product-grid';
 import { Pagination } from './pagination';
 import { FilterSheet, SortSelect } from './filters';
 import { FilterPanel, buildCatalogueHref } from './filter-panel';
-import { getBrands, getCatalogue, getCategories } from '@/features/catalog/service';
-import type { CatalogueFilters } from '@/features/catalog/types';
+import type {
+  BrandView,
+  CatalogueFilters,
+  CataloguePage,
+  CategoryView,
+} from '@/features/catalog/types';
 
-export async function CatalogueSection({
+/**
+ * Presentational catalogue shell. The page owns the BMS reads so the same response can
+ * also feed structured data (a non-empty `ItemList`) without a second fetch.
+ */
+export function CatalogueSection({
   filters,
   basePath,
   eyebrow,
   title,
   description,
   breadcrumbs,
+  catalogue,
+  categories,
+  brands,
 }: {
   filters: CatalogueFilters;
   basePath: string;
@@ -21,12 +32,10 @@ export async function CatalogueSection({
   title: string;
   description?: string;
   breadcrumbs?: Array<{ name: string; path: string }>;
+  catalogue: CataloguePage;
+  categories: CategoryView[];
+  brands: BrandView[];
 }) {
-  const [catalogue, categories, brands] = await Promise.all([
-    getCatalogue(filters),
-    getCategories(),
-    getBrands(),
-  ]);
 
   const activeCount = [
     filters.category,

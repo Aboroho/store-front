@@ -120,13 +120,8 @@ export function CmsPage({
             </dl>
 
             <div className="mt-5 border-t border-line pt-4 text-[0.875rem] leading-relaxed text-ink-soft">
-              <p>
-                Delivery: {DELIVERY_ESTIMATES.insideDhaka.charge} inside Dhaka (
-                {DELIVERY_ESTIMATES.insideDhaka.timing.toLowerCase()}),{' '}
-                {DELIVERY_ESTIMATES.outsideDhaka.charge} elsewhere (
-                {DELIVERY_ESTIMATES.outsideDhaka.timing.toLowerCase()}).
-              </p>
-              <p className="mt-1.5">{POLICY_SUMMARY.returns}</p>
+              <p>{DELIVERY_ESTIMATES.timing}</p>
+              <p className="mt-1.5">{POLICY_SUMMARY.exchange}</p>
               <p className="mt-1.5">{POLICY_SUMMARY.cod}</p>
             </div>
 

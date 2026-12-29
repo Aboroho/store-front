@@ -150,8 +150,7 @@ export default async function CheckoutSuccessPage({
               What happens next
             </p>
             <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-ink-soft">
-              We confirm by phone, then dispatch. {DELIVERY_ESTIMATES.insideDhaka.timing} inside
-              Dhaka; {DELIVERY_ESTIMATES.outsideDhaka.timing.toLowerCase()} elsewhere.
+              We call to confirm your order, then dispatch it. {DELIVERY_ESTIMATES.timing}
             </p>
           </div>
           <div className="rounded-[4px] bg-surface p-4">

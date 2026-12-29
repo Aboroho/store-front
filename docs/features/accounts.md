@@ -31,7 +31,7 @@ POST /api/account/login  { login, password }
        └─ seal { customerId, customerToken } into tasnim_customer (HttpOnly, 30 days)
 ```
 
-- Reads use `GET /customers/me` with `X-Customer-Token`.
+- Reads use `GET /customers/me` with `X-Ecommerce-Customer-Token`.
 - A `401` from BMS clears the cookie and, for pages, redirects to
   `/account/login?next=<current path>`; for route handlers it returns `SESSION_EXPIRED`.
 - `POST /api/account/logout` calls BMS, clears the sealed cookie and the wishlist/cart merge

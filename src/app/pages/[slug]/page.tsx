@@ -1,21 +1,21 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { CmsPage } from '@/components/content/cms-page';
-import { getCmsPage, getPublishedPages } from '@/features/content/service';
+import { getCmsPage } from '@/features/content/service';
 import { canonicalPathForSlug } from '@/config/content-routes';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { getSite } from '@/lib/site';
 
-export const revalidate = 600;
+/**
+ * Rendered per request.
+ *
+ * The canonical URL, Open Graph URLs and JSON-LD embedded in this page are absolute and
+ * come from the **runtime** `SITE_URL`, so the HTML cannot be frozen at build time
+ * (where the deployment's domain is not known). The BMS reads this page performs are
+ * cached independently by the cache policy registry, so rendering here is cheap.
+ */
+export const dynamic = 'force-dynamic';
 export const dynamicParams = true;
-
-/** Pre-render whatever BMS already publishes; unknown slugs are rendered on demand. */
-export async function generateStaticParams() {
-  const pages = await getPublishedPages();
-  return pages
-    .filter((page) => canonicalPathForSlug(page.slug) === null)
-    .map((page) => ({ slug: page.slug }));
-}
 
 export async function generateMetadata({
   params,

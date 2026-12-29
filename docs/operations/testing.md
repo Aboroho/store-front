@@ -98,17 +98,29 @@ curl -s localhost:3000/api/health
 | --- | --- | --- |
 | Type check | `npx tsc --noEmit` | clean |
 | Lint | `npx eslint .` | clean |
-| Unit tests | `npx vitest run` | **59 passed / 59** (7 files) |
+| Unit tests | `npx vitest run` | **82 passed / 82** (9 files) |
 | Production build | `npx next build` | success — pages + 24 API routes + proxy |
-| API integration | `npx playwright test --project=api` | **8 passed / 8** against the BMS mock |
-| Production server smoke | standalone `node server.js` + curl | `/api/health` 200, `/`, `/products/[slug]`, `/sitemap.xml` 200 |
+| API integration | `E2E_BASE_URL=http://localhost:3204 npx playwright test --project=api` | **9 passed / 9** against the BMS mock and a production standalone build |
+| Production server smoke | standalone `node server.js` + curl | `/api/health` 200, `/`, `/products/[slug]`, `/sitemap.xml`, `/robots.txt` 200 |
+| Runtime site URL | built with no `SITE_URL`, started with `SITE_URL=https://shop.tasnim.test` | canonical, Open Graph, JSON-LD, sitemap and robots all use the runtime origin; no `localhost` leaks into the HTML |
+| Misconfigured runtime | started without `SITE_URL`, `NODE_ENV=production` | startup log reports the reason, `/api/health` returns 503 `misconfigured`, pages fail fast instead of emitting a wrong canonical |
 | Browser journeys | `npx playwright test` (chromium) | **not run** — the sandbox could not download Chromium (`npx playwright install chromium` failed). The specs are committed and ready for CI. |
 | Docker image | `docker build` | **not run** — no Docker daemon in this environment. The build inputs (standalone output, `.dockerignore`, non-root stages) were verified by running `node server.js` from `.next/standalone` directly. |
 
 Lighthouse scores are targets, not measurements: the environment used here has no browser, so
 no Lighthouse run was performed on this build.
 
-## 7. Adding tests
+## 7. Test coverage added with the UI/audit work
+
+| Area | Where |
+| --- | --- |
+| Runtime site URL resolution (precedence, https in production, loopback, build phase) | `tests/unit/site-url.test.ts` |
+| Trusted-proxy client address, spoofed `X-Forwarded-For`, proxy-aware origin check | `tests/unit/rate-limit-proxy.test.ts` |
+| Collection `ItemList` (non-empty, positions, omitted when empty) | `tests/unit/seo-jsonld.test.ts` |
+| robots.txt ↔ sitemap consistency and runtime origin | `tests/e2e/commerce.api.spec.ts` |
+| Five-tab bottom nav, bag badge placement, gallery indicators, sticky bar clearance, cart ops | `tests/e2e/storefront.ui.spec.ts` (browser project — not executed here) |
+
+## 8. Adding tests
 
 - Pure helper or schema → unit test.
 - Anything that crosses the HTTP boundary → API integration test.

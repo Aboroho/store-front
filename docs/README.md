@@ -26,6 +26,7 @@ key that never reaches a browser.
 | [operations/deployment.md](./operations/deployment.md) | Docker image, Dokploy deployment, health checks, rollback. |
 | [operations/testing.md](./operations/testing.md) | Unit, API-integration and browser test suites, plus the BMS mock. |
 | [operations/runbook.md](./operations/runbook.md) | Day-two operations: outages, failed orders, key rotation, incidents. |
+| [reviews/ui-modernisation-2026-12.md](./reviews/ui-modernisation-2026-12.md) | What the December 2026 UI/audit pass changed, what was verified, and what is left. |
 
 ## The one-paragraph summary
 

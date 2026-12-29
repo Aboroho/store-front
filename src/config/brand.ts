@@ -27,12 +27,17 @@ export interface NavItem {
   href: string;
 }
 
+/**
+ * Primary navigation. Every target exists and is meaningful: there is no BMS filter
+ * for "sale" or "popular", so those entry points are deliberately absent rather than
+ * pointing at an unrelated sort order.
+ */
 export const PRIMARY_NAV: NavItem[] = [
   { label: 'New in', href: '/products?sort=newest' },
   { label: 'Shoes', href: '/categories/shoes' },
   { label: 'Bags', href: '/categories/bags' },
-  { label: 'Sale', href: '/products?sort=price_asc' },
-  { label: 'All products', href: '/products' },
+  { label: 'Shop all', href: '/products' },
+  { label: 'Our story', href: '/about' },
 ];
 
 export const FOOTER_NAV: Array<{ title: string; items: NavItem[] }> = [

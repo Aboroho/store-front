@@ -9,7 +9,7 @@ cookie tasnim_cart = seal({ cartId, cartToken, expiresAt, itemCount })   // Http
 ```
 
 - First mutation with no cookie → `POST /carts` → seal the new credentials.
-- Every subsequent read/mutation sends `X-Cart-Token`.
+- Every subsequent read/mutation sends `X-Ecommerce-Cart-Token` and replaces the items list wholesale (`PATCH /carts/{cartId}`).
 - A BMS `401`/`404` on the cart means it expired: the cookie is discarded and the shopper is
   told to re-add their items (`CART_EXPIRED`).
 - After a successful order the capability is consumed and the cookie is cleared.

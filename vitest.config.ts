@@ -25,7 +25,7 @@ export default defineConfig({
     restoreMocks: true,
     env: {
       SESSION_SECRET: 'vitest-session-secret-that-is-long-enough-1234',
-      NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
+      SITE_URL: 'http://localhost:3000',
       BMS_API_BASE_URL: 'http://localhost:4000/api/ecommerce/v1',
       BMS_API_KEY: 'ec_test_mock_key_1234',
     },
