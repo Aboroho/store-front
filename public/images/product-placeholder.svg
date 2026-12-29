@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" role="img" aria-label="Product image coming soon">
+  <rect width="400" height="500" fill="#F5F0F1"/>
+  <g fill="none" stroke="#D8CDD1" stroke-width="2">
+    <path d="M150 300h100l14 40H136z" />
+    <path d="M176 300c0-26 10-44 24-44s24 18 24 44" />
+  </g>
+  <text x="200" y="390" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="#777078">Tasnim</text>
+</svg>
